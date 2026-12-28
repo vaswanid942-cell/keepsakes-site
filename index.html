@@ -1670,14 +1670,12 @@
     }
 
     /* =========================================================
-       4. DYNAMIC CLOUDFLARE R2 CONFIG & TEMPLATE LOADER
+       4. DYNAMIC GITHUB + CLOUDFLARE PAGES CONFIG & TEMPLATES
        ========================================================= */
-    // Step: Paste your Cloudflare R2 public URLs here:
-    // Example: "https://pub-xxxxxxxxxxxx.r2.dev/templates.json"
-    const R2_TEMPLATES_JSON_URL = "";
-    // Optional: Instant UI updates (Brand Name, Colors, Promo Banner) without touching code:
-    // Example: "https://pub-xxxxxxxxxxxx.r2.dev/site-config.json"
-    const R2_SITE_CONFIG_URL = "";
+    // Zero-Card Setup: Ye files seedha tumhare GitHub repo (root folder) se load hongi.
+    // Jab tak ye files upload nahi karoge, site automatically default templates dikhayegi.
+    const TEMPLATES_JSON_URL = "./templates.json";
+    const SITE_CONFIG_URL = "./site-config.json";
 
     function applySiteConfig(cfg) {
       if (!cfg || typeof cfg !== "object") return;
@@ -1728,11 +1726,13 @@
       }
     }
 
-    async function loadSiteConfigFromR2() {
-      if (!R2_SITE_CONFIG_URL) return;
+    async function loadSiteConfig() {
+      if (!SITE_CONFIG_URL || !/^https?:$/i.test(window.location.protocol)) return;
       try {
-        const res = await fetch(`${R2_SITE_CONFIG_URL}?v=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error("Config fetch failed");
+        const res = await fetch(`${SITE_CONFIG_URL}?v=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const ct = res.headers.get("content-type") || "";
+        if (ct.includes("text/html")) return; // Ignore SPA fallback HTML when file isn't uploaded yet
         const cfg = await res.json();
         applySiteConfig(cfg);
       } catch (err) {
@@ -1747,7 +1747,7 @@
         badgeText: "FREE • NEW YEAR",
         isFree: true,
         icon: "sparkle",
-        video: "", // Paste Cloudflare R2 .mp4 URL here
+        video: "", // GitHub repo mein "./videos/new-year.mp4" daal kar yahan path likho
         poster: "",
         desc: "A shimmering New Year wish card with celestial starlight and an instant shareable link.",
         usedCount: "2.4k people used",
@@ -1765,7 +1765,7 @@
         badgeText: "FOR YOUR PARTNER",
         isFree: false,
         icon: "portrait",
-        video: "", // Paste Cloudflare R2 .mp4 URL here
+        video: "", // e.g., "./videos/love-portrait.mp4"
         poster: "",
         desc: "Your favorite photo woven from your love note in 60 languages with a 3D velvet envelope.",
         usedCount: "1.8k people used",
@@ -1783,7 +1783,7 @@
         badgeText: "FOR YOUR BESTIE",
         isFree: false,
         icon: "heart",
-        video: "", // Paste Cloudflare R2 .mp4 URL here
+        video: "", // e.g., "./videos/bestie-timeline.mp4"
         poster: "",
         desc: "A cinematic Polaroid journey of your best memories together with soft background music.",
         usedCount: "1.3k people used",
@@ -1801,7 +1801,7 @@
         badgeText: "BIRTHDAY & ANNIVERSARY",
         isFree: false,
         icon: "envelope",
-        video: "", // Paste Cloudflare R2 .mp4 URL here
+        video: "", // e.g., "./videos/wax-seal.mp4"
         poster: "",
         desc: "An interactive wax-sealed digital letter that unfolds with floating petals and a secret reveal.",
         usedCount: "1.1k people used",
@@ -1817,12 +1817,14 @@
 
     let TEMPLATES = [...DEFAULT_TEMPLATES];
 
-    // Fetches latest templates.json from Cloudflare R2 (zero downtime updates)
-    async function loadTemplatesFromR2() {
-      if (!R2_TEMPLATES_JSON_URL) return;
+    // Fetches latest ./templates.json from GitHub + Cloudflare Pages (zero downtime)
+    async function loadTemplates() {
+      if (!TEMPLATES_JSON_URL || !/^https?:$/i.test(window.location.protocol)) return;
       try {
-        const res = await fetch(`${R2_TEMPLATES_JSON_URL}?v=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error("R2 fetch failed");
+        const res = await fetch(`${TEMPLATES_JSON_URL}?v=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const ct = res.headers.get("content-type") || "";
+        if (ct.includes("text/html")) return; // Ignore SPA fallback HTML when file isn't uploaded yet
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
           const liveItems = data.filter(item => (item.status || "LIVE").toUpperCase() === "LIVE");
@@ -2322,7 +2324,7 @@
     window.addEventListener("load", async () => {
       initHeroCanvas();
       await initIndexedDB();
-      await Promise.all([loadSiteConfigFromR2(), loadTemplatesFromR2()]);
+      await Promise.all([loadSiteConfig(), loadTemplates()]);
       renderTemplates();
       updateDraftIndicators();
       renderDraftsList();
